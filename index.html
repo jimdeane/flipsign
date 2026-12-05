@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlipSign</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; padding: clamp(12px, 4vw, 32px); background: #171918; color: #f3eee0; font: 16px system-ui, sans-serif; color-scheme: dark }
+main { max-width: 920px; margin: auto }
+h1 { margin: 0 0 16px; font-size: 23px }
+.board { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-content: center; gap: clamp(3px, 1vw, 9px); aspect-ratio: 623 / 219; padding: 4%; background: #090a0a; border: 1px solid #41443c; border-radius: 14px; box-shadow: inset 0 2px 18px #000, 0 8px 24px #0005 }
+.reel { position: relative; aspect-ratio: .62; perspective: clamp(85px, 24vw, 280px); perspective-origin: 50% 31%; font: bold clamp(12px, 7.2vw, 69px)/1 monospace }
+.half { position: absolute; left: 0; width: 100%; height: 50%; overflow: hidden; backface-visibility: hidden; border: 1px solid #ffffff13 }
+.half span { position: absolute; left: 0; width: 100%; height: 200%; display: grid; place-items: center }
+.upper { top: 0; border-radius: 5px 5px 0 0; transform-origin: center bottom; background: linear-gradient(#45473f, #30322c) }
+.upper span { top: 0 }
+.lower { bottom: 0; border-radius: 0 0 5px 5px; transform-origin: center top; background: linear-gradient(#30322c, #222420) }
+.lower span { bottom: 0 }
+.leaf { z-index: 1; border-color: #ffffff30; box-shadow: 0 4px 8px #0009 }
+.hinge { position: absolute; top: calc(50% - 1px); width: 100%; height: 2px; background: #080908; z-index: 2 }
+form { margin: 16px 0 }
+.row { display: flex; align-items: end; flex-wrap: wrap; gap: 10px }
+label { display: grid; gap: 6px; font-size: 14px }
+.message { flex: 1 1 180px }
+.speed { flex: 0 1 130px }
+input, button { min-height: 46px; border-radius: 8px; padding: 8px 10px; font: 16px system-ui }
+input { width: 100%; border: 1px solid #575951; background: #222522 }
+button { flex: 1 0 auto; border: 0; background: #f1c777; color: #21180a; font-weight: 700; cursor: pointer }
+button:disabled { opacity: .5 }
+.audio { margin-top: 14px; max-width: 440px }
+#status { color: #ccc8bc }
+</style>
+</head>
+<body>
+<main>
+  <h1>FlipSign</h1>
+  <div class="board" id="board" role="img" aria-label="Split-flap display"></div>
+  <form id="controls">
+    <div class="row">
+      <label class="message">Message (up to 10 characters)
+        <input id="message" maxlength="10" placeholder="PLATFORM 2" autocapitalize="characters" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="speed">Flip interval (ms)
+        <input id="speed" type="number" min="70" max="500" value="115" required>
+      </label>
+      <button id="update">Update board</button>
+    </div>
+    <label class="audio">Use another clack recording (optional)
+      <input id="sample" type="file" accept="audio/*,.wav">
+    </label>
+  </form>
+  <p id="status" role="status">Enter a message and tap Update board.</p>
+</main>
+<script>
+const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ ';
+const get = id => document.getElementById(id);
+const board = get('board');
+const message = get('message');
+const speed = get('speed');
+const sample = get('sample');
+const update = get('update');
+const status = get('status');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const defaultSample = fetch('split-flap-clack.wav')
+  .then(response => response.ok ? response.arrayBuffer() : null)
+  .catch(() => null);
+let audio;
+let output;
+let clip;
+
+function paint(reel, position, phase = 0) {
+  const current = alphabet[position];
+  const next = alphabet[(position + 1) % alphabet.length];
+  const moving = !reducedMotion.matches && phase > 0;
+  const falling = phase < .54;
+  reel.upper.textContent = moving ? next : current;
+  reel.lower.textContent = moving && !falling ? next : current;
+  reel.leaf.hidden = !moving;
+  if (!moving) return;
+
+  const angle = falling
+    ? -90 * (phase / .54) ** 1.5
+    : 90 * ((1 - phase) / .46) ** 1.8;
+  reel.leaf.className = 'half leaf ' + (falling ? 'upper' : 'lower');
+  reel.leafText.textContent = falling ? current : next;
+  reel.leaf.style.transform = 'rotateX(' + angle + 'deg)';
+  reel.leaf.style.filter = 'brightness(' + (1 - .48 * Math.abs(angle) / 90) + ')';
+}
+
+const reels = Array.from({ length: 10 }, () => {
+  const element = document.createElement('div');
+  element.className = 'reel';
+  element.setAttribute('aria-hidden', 'true');
+  element.innerHTML = '<div class="half upper"><span></span></div>'
+    + '<div class="half lower"><span></span></div>'
+    + '<div class="half upper leaf" hidden><span></span></div><div class="hinge"></div>';
+  board.append(element);
+  const [upper, lower, leafText] = element.querySelectorAll('span');
+  const reel = {
+    upper, lower, leafText, leaf: leafText.parentElement,
+    position: Math.floor(Math.random() * alphabet.length)
+  };
+  paint(reel, reel.position);
+  return reel;
+});
+
+function describeBoard() {
+  const text = reels.map(reel => alphabet[reel.position]).join('').trimEnd();
+  board.setAttribute('aria-label', 'Split-flap display showing ' + (text || 'a blank message'));
+}
+describeBoard();
+
+function setBusy(busy) {
+  update.disabled = message.disabled = speed.disabled = sample.disabled = busy;
+}
+
+function getAudio() {
+  if (!audio) {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    output = audio.createDynamicsCompressor();
+    output.connect(audio.destination);
+  }
+  return audio;
+}
+
+function scheduleClack(when) {
+  const source = audio.createBufferSource();
+  const gain = audio.createGain();
+  source.buffer = clip;
+  gain.gain.value = .42;
+  source.connect(gain);
+  gain.connect(output);
+  source.onended = () => {
+    source.disconnect();
+    gain.disconnect();
+  };
+  source.start(when);
+}
+
+message.addEventListener('input', () => {
+  message.value = message.value.toUpperCase().replace(/[^0-9A-Z ]/g, '').slice(0, 10);
+});
+
+sample.addEventListener('change', async () => {
+  const file = sample.files[0];
+  if (!file) return;
+  setBusy(true);
+  try {
+    const decoded = await getAudio().decodeAudioData(await file.arrayBuffer());
+    if (decoded.duration > .5) throw new Error('Choose a single clack no longer than 500 ms.');
+    clip = decoded;
+    status.textContent = 'Recording loaded.';
+  } catch (error) {
+    status.textContent = error.message || 'Could not load the recording.';
+  } finally {
+    setBusy(false);
+  }
+});
+
+get('controls').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (update.disabled) return;
+  const target = message.value.padEnd(10, ' ');
+  const base = speed.valueAsNumber / 1000;
+  const plans = reels.map((reel, column) => {
+    const end = alphabet.indexOf(target[column]);
+    return {
+      reel, from: reel.position, end,
+      count: (end - reel.position + alphabet.length) % alphabet.length,
+      interval: base * (.88 + Math.random() * .24),
+      delay: column * .023 + Math.random() * .055
+    };
+  }).filter(plan => plan.count);
+  if (!plans.length) {
+    status.textContent = 'The board already shows that message.';
+    return;
+  }
+
+  setBusy(true);
+  let sound = false;
+  try {
+    const context = getAudio();
+    await context.resume();
+    if (!clip) {
+      const bytes = await defaultSample;
+      if (bytes) clip = await context.decodeAudioData(bytes.slice(0));
+    }
+    sound = Boolean(clip) && context.state === 'running';
+  } catch {
+    // The board can still animate if audio is unavailable.
+  }
+
+  const clock = sound ? () => audio.currentTime : () => performance.now() / 1000;
+  const start = clock() + .06;
+  let total = 0;
+  for (const { count, interval, delay } of plans) {
+    total += count;
+    if (sound) for (let step = 1; step <= count; step++) {
+      scheduleClack(start + delay + step * interval);
+    }
+  }
+  status.textContent = 'Turning ' + plans.length + ' reels…';
+
+  function draw() {
+    const elapsed = clock() - start;
+    let finished = true;
+    for (const { reel, from, end, count, interval, delay } of plans) {
+      const progress = Math.max(0, (elapsed - delay) / interval);
+      const completed = Math.min(count, Math.floor(progress));
+      if (completed === count) {
+        reel.position = end;
+        paint(reel, end);
+      } else {
+        finished = false;
+        paint(reel, (from + completed) % alphabet.length, progress - completed);
+      }
+    }
+    if (!finished) {
+      requestAnimationFrame(draw);
+      return;
+    }
+    describeBoard();
+    status.textContent = total + (total === 1 ? ' flip completed.' : ' flips completed.')
+      + (sound ? '' : ' Audio unavailable.');
+    setBusy(false);
+  }
+  requestAnimationFrame(draw);
+});
+</script>
+</body>
+</html>
