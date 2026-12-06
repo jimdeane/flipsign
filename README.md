@@ -6,7 +6,7 @@ A configurable split-flap display for a Raspberry Pi or a browser. The board sta
 
 Open **Design** to set the board width and height, rows and columns, and the minimum and maximum for each axis. The allowable grid is the intersection of those limits and the cell sizes that fit the designed board. On smaller screens the whole board scales down proportionally.
 
-Enter one line of text per row. Extra cells display spaces. Apply a font and colours to the cards and choose Original, Soft, Heavy, Silent, or a short uploaded recording. The soft and heavy variants are derived from the bundled recording. An uploaded clack is available until the tab reloads.
+Enter one line of text per row. The editor rejects input that exceeds the selected rows or columns. Extra cells display spaces. Every application starts the reels at fresh random characters so repeated messages animate too. Apply a font and colours to the cards and choose Original, Soft, Heavy, Silent, or a short uploaded recording. The soft and heavy variants are derived from the bundled recording. An uploaded clack is available until the tab reloads.
 
 Cards currently contain text and appearance data. Future image and video cards can add content renderers to the shared full-card surface used by both halves of a reel. Moving media will also need a shared frame or playback clock for the two halves.
 

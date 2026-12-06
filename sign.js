@@ -76,7 +76,7 @@ function paintReel(reel, current, next, phase = 0) {
   paintCard(reel.leaf, falling ? current : next);
 }
 
-function makeReel(old, appearance) {
+function makeReel(value, appearance) {
   const element = document.createElement('div');
   element.className = 'reel';
   element.setAttribute('aria-hidden', 'true');
@@ -84,7 +84,7 @@ function makeReel(old, appearance) {
     upper: createSurface('half upper', element),
     lower: createSurface('half lower', element),
     leaf: createSurface('half upper leaf', element),
-    current: card(old?.current.value ?? alphabet[Math.floor(Math.random() * alphabet.length)], appearance)
+    current: card(value, appearance)
   };
   const hinge = document.createElement('div');
   hinge.className = 'hinge';
@@ -99,8 +99,15 @@ function describeBoard() {
   board.setAttribute('aria-label', 'Split-flap display showing ' + (text.trim() || 'a blank message'));
 }
 
-function layout(next) {
+function randomCharacter(exclude) {
+  const excluded = alphabet.indexOf(exclude);
+  const index = Math.floor(Math.random() * (alphabet.length - Number(excluded !== -1)));
+  return alphabet[excluded !== -1 && index >= excluded ? index + 1 : index];
+}
+
+function layout(next, randomStart = false) {
   const old = reels;
+  const lines = messageRows(next.message);
   board.style.setProperty('--board-width', next.width + 'px');
   board.style.setProperty('--board-ratio', next.width + ' / ' + next.height);
   board.style.setProperty('--columns', next.columns);
@@ -108,15 +115,24 @@ function layout(next) {
   board.replaceChildren();
   const appearance = { font: next.font, foreground: next.foreground, background: next.background };
   reels = Array.from({ length: next.rows }, (_, y) =>
-    Array.from({ length: next.columns }, (_, x) => makeReel(old[y]?.[x], appearance)));
+    Array.from({ length: next.columns }, (_, x) => {
+      const value = randomStart
+        ? randomCharacter(lines[y]?.[x] ?? ' ')
+        : old[y]?.[x]?.current.value ?? randomCharacter();
+      return makeReel(value, appearance);
+    }));
   $('quick-controls').hidden = next.rows !== 1;
   $('quick-message').maxLength = next.columns;
   if (next.rows === 1) $('quick-message').value = next.message;
   describeBoard();
 }
 
+function messageRows(text) {
+  return text.split('\n').map(characters);
+}
+
 function targetCards(next) {
-  const lines = next.message.split('\n').map(characters);
+  const lines = messageRows(next.message);
   const appearance = { font: next.font, foreground: next.foreground, background: next.background };
   return reels.map((row, y) => row.map((_, x) => card(lines[y]?.[x] ?? ' ', appearance)));
 }
@@ -263,11 +279,18 @@ async function play() {
   requestAnimationFrame(draw);
 }
 
-const numbers = ['width', 'height', 'columns', 'rows', 'minColumns', 'maxColumns', 'minRows', 'maxRows', 'interval'];
+const numbers = ['width', 'height', 'minColumns', 'maxColumns', 'minRows', 'maxRows', 'interval'];
+const messageField = fields.namedItem('message');
+const gridFields = ['columns', 'rows'];
+const applyButton = form.querySelector('.primary');
+let messageBeforeEdit = '';
+let selectionBeforeEdit = [0, 0];
+let loadingSound = false;
 
 function draft() {
   const data = Object.fromEntries(new FormData(form));
   numbers.forEach(name => { data[name] = fields.namedItem(name).valueAsNumber; });
+  gridFields.forEach(name => { data[name] = Number(fields.namedItem(name).value); });
   return data;
 }
 
@@ -275,56 +298,98 @@ function axisLimits(size, min, max, minCell, maxCell) {
   return [Math.max(min, Math.ceil(size / maxCell)), Math.min(max, Math.floor(size / minCell))];
 }
 
-function validateDesign(adjustGrid = false) {
-  const next = draft();
-  const cols = axisLimits(next.width, next.minColumns, next.maxColumns, 30, 320);
-  const rows = axisLimits(next.height, next.minRows, next.maxRows, 34, 320);
-  let compatible = true;
-  for (const [name, range] of [['columns', cols], ['rows', rows]]) {
-    const field = fields.namedItem(name);
-    const [min, max] = range;
-    const valid = Number.isFinite(min) && Number.isFinite(max) && min <= max;
-    compatible &&= valid;
-    field.min = valid ? min : '';
-    field.max = valid ? max : '';
-    field.setCustomValidity(valid ? '' : 'The size and selected limits do not allow any value here.');
-    if (adjustGrid && valid && Number.isFinite(next[name])) {
-      next[name] = Math.min(max, Math.max(min, next[name]));
-      field.value = next[name];
-    }
+function setGridOptions(field, [min, max], preferred) {
+  const valid = Number.isFinite(min) && Number.isFinite(max) && min <= max;
+  const first = valid ? String(min) : '';
+  const last = valid ? String(max) : '';
+  if (field.options[0]?.value !== first || field.options[field.options.length - 1]?.value !== last) {
+    const options = valid
+      ? Array.from({ length: max - min + 1 }, (_, index) => new Option(min + index))
+      : [new Option('No values available', '')];
+    field.replaceChildren(...options);
   }
+  field.disabled = !valid;
+  if (valid) field.value = Math.min(max, Math.max(min, preferred || min));
+  return valid;
+}
+
+function messageOverflow(text, rows, columns) {
+  const lines = messageRows(text);
+  return Math.max(0, lines.length - rows)
+    + lines.reduce((sum, line) => sum + Math.max(0, line.length - columns), 0);
+}
+
+function refreshDesign(preferred = draft(), rejectedEdit = false) {
+  const cols = ['width', 'minColumns', 'maxColumns'].every(name => fields.namedItem(name).validity.valid)
+    ? axisLimits(preferred.width, preferred.minColumns, preferred.maxColumns, 30, 320) : [NaN, NaN];
+  const rows = ['height', 'minRows', 'maxRows'].every(name => fields.namedItem(name).validity.valid)
+    ? axisLimits(preferred.height, preferred.minRows, preferred.maxRows, 34, 320) : [NaN, NaN];
+  const colsAvailable = setGridOptions(fields.columns, cols, preferred.columns);
+  const rowsAvailable = setGridOptions(fields.rows, rows, preferred.rows);
+  const compatible = colsAvailable && rowsAvailable;
   $('limits').textContent = compatible
     ? 'At this size: ' + cols.join('–') + ' columns and ' + rows.join('–') + ' rows.'
     : 'Adjust the size or limits so both axes have an available range.';
 
-  const lines = next.message.split('\n');
-  const fits = lines.length <= next.rows && lines.every(line => characters(line).length <= next.columns);
-  fields.message.setCustomValidity(fits ? '' : 'The message is larger than this grid.');
-  $('message-fit').textContent = fits
-    ? 'Unused positions display as spaces.'
-    : 'The message exceeds the grid. Shorten it or enlarge the grid.';
-  return compatible && fits;
+  const next = draft();
+  const fits = compatible && messageOverflow(next.message, next.rows, next.columns) === 0;
+  if (compatible) {
+    const capacity = next.columns + ' characters per row, ' + next.rows + (next.rows === 1 ? ' row.' : ' rows.');
+    $('message-fit').textContent = rejectedEdit ? 'Edit exceeds the grid. ' + capacity
+      : fits ? capacity + ' Unused positions display as spaces.'
+      : 'The message exceeds the grid. Shorten it or enlarge the grid. ' + capacity;
+  } else {
+    $('message-fit').textContent = 'Choose a valid grid to set the message limits.';
+  }
+  applyButton.disabled = loadingSound || !fits || numbers.some(name => !fields.namedItem(name).validity.valid);
+  return !applyButton.disabled;
 }
 
 $('design').addEventListener('click', () => {
-  Object.entries(design).forEach(([name, value]) => { fields.namedItem(name).value = value; });
-  validateDesign();
+  Object.entries(design).forEach(([name, value]) => {
+    if (!gridFields.includes(name)) fields.namedItem(name).value = value;
+  });
+  messageBeforeEdit = design.message;
+  selectionBeforeEdit = [0, 0];
+  refreshDesign(design);
   dialog.showModal();
 });
 $('cancel').addEventListener('click', () => dialog.close());
 
-form.addEventListener('input', event => {
-  const adjust = ['width', 'height', 'minColumns', 'maxColumns', 'minRows', 'maxRows'].includes(event.target.name);
-  validateDesign(adjust);
+messageField.addEventListener('beforeinput', event => {
+  if (!event.isComposing) selectionBeforeEdit = [messageField.selectionStart, messageField.selectionEnd];
 });
+
+function checkMessageEdit() {
+  const rows = Number(fields.rows.value);
+  const columns = Number(fields.columns.value);
+  const rejected = rows > 0 && columns > 0
+    && messageOverflow(messageField.value, rows, columns) > messageOverflow(messageBeforeEdit, rows, columns);
+  if (rejected) {
+    messageField.value = messageBeforeEdit;
+    messageField.setSelectionRange(...selectionBeforeEdit);
+  } else {
+    messageBeforeEdit = messageField.value;
+  }
+  refreshDesign(draft(), rejected);
+}
+
+form.addEventListener('input', event => {
+  if (event.target === messageField) {
+    if (!event.isComposing) checkMessageEdit();
+  } else {
+    refreshDesign();
+  }
+});
+messageField.addEventListener('compositionend', checkMessageEdit);
 
 $('sound-file').addEventListener('change', async event => {
   const file = event.target.files[0];
   if (!file) return;
   const feedback = $('sound-status');
   const preview = $('sound-preview');
-  const apply = form.querySelector('.primary');
-  preview.disabled = apply.disabled = true;
+  loadingSound = true;
+  preview.disabled = applyButton.disabled = true;
   try {
     if (file.size > 5_000_000) throw new Error('Choose a file under 5 MB.');
     const decoded = await audioContext().decodeAudioData(await file.arrayBuffer());
@@ -336,7 +401,9 @@ $('sound-file').addEventListener('change', async event => {
   } catch (error) {
     feedback.textContent = error.message || 'Could not load the clack.';
   } finally {
-    preview.disabled = apply.disabled = false;
+    loadingSound = false;
+    preview.disabled = false;
+    refreshDesign();
   }
 });
 
@@ -350,10 +417,10 @@ $('sound-preview').addEventListener('click', async () => {
 
 form.addEventListener('submit', event => {
   event.preventDefault();
-  if (running || !validateDesign() || !form.reportValidity()) return;
+  if (running || !refreshDesign()) return;
   design = draft();
   dialog.close();
-  layout(design);
+  layout(design, true);
   play();
 });
 
