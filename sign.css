@@ -42,16 +42,78 @@ label { display: grid; gap: 5px; font-size: .875rem }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.reel { container-type: size; position: relative; perspective: 150px; perspective-origin: 50% 35%; min-width: 0; min-height: 0 }
-.half { position: absolute; inset-inline: 0; height: 50%; overflow: hidden; backface-visibility: hidden; background: var(--card-background, #000) }
-.upper { top: 0; border-radius: 4px 4px 0 0; transform-origin: center bottom; box-shadow: inset 0 1px #ffffff3d }
-.lower { bottom: 0; border-radius: 0 0 4px 4px; transform-origin: center top; box-shadow: inset 0 -2px #ffffff19 }
-.face { position: absolute; width: 100%; height: 200%; display: grid; place-items: center; overflow: hidden }
+.reel {
+  container-type: size; position: relative; min-width: 0; min-height: 0;
+  overflow: hidden; border-radius: 6px;
+  background: linear-gradient(135deg, #454844, #1c1e1c 34%, #121413 70%, #313432);
+  box-shadow: inset 0 0 0 1px #fff2, inset 0 -2px 2px #000b;
+}
+.reel-stage {
+  --bevel: clamp(1px, 3cqw, 6px);
+  --hinge-gap: clamp(1px, 2cqh, 5px);
+  --half-height: calc((100% - var(--hinge-gap)) / 2);
+  position: absolute; inset: var(--bevel); border-radius: 4px;
+  perspective: max(120px, 220cqh, 185cqw); perspective-origin: 50% 42%;
+  background: #080908; box-shadow: 0 0 0 1px #000, inset 0 2px 5px #000;
+}
+.reel-stage::before, .reel-stage::after {
+  content: ''; position: absolute; top: 50%; z-index: 2;
+  width: clamp(2px, 4cqw, 7px); height: clamp(3px, 4cqh, 10px);
+  transform: translateY(-50%); border-radius: 2px;
+  background: linear-gradient(#8b908a, #3f433f 44%, #171917 67%, #626661);
+  box-shadow: 0 1px 2px #000; pointer-events: none;
+}
+.reel-stage::before { left: 0 }
+.reel-stage::after { right: 0 }
+.half {
+  position: absolute; inset-inline: 0; height: var(--half-height); overflow: hidden;
+  background-color: var(--card-background, #000);
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+}
+.upper {
+  top: 0; border-radius: 4px 4px 1px 1px;
+  background-image: linear-gradient(#ffffff23, #ffffff09 55%, #0003);
+  box-shadow: inset 0 1px #ffffff52, inset 1px 0 #fff2, inset -1px 0 #0006;
+}
+.lower {
+  bottom: 0; border-radius: 1px 1px 4px 4px;
+  background-image: linear-gradient(#0006, #ffffff10 43%, #ffffff06);
+  box-shadow: inset 0 1px #ffffff29, inset 0 -2px #0009, inset 1px 0 #fff1;
+}
+.face {
+  position: absolute; width: 100%; height: calc(200% + var(--hinge-gap));
+  display: grid; place-items: center; overflow: hidden;
+}
 .upper .face { top: 0 }
 .lower .face { bottom: 0 }
-.glyph { font: 700 min(100cqw, 88cqh)/1 var(--card-font, monospace); color: var(--card-foreground, #f4edda); white-space: pre }
-.leaf { z-index: 1; filter: brightness(var(--leaf-light, 1)); outline: 1px solid #ffffff26 }
-.hinge { position: absolute; top: 50%; width: 100%; height: 1px; background: #85877e70; z-index: 2; pointer-events: none }
+.glyph {
+  font: 700 min(94cqw, 82cqh)/1 var(--card-font, monospace);
+  color: var(--card-foreground, #f4edda); white-space: pre;
+  text-shadow: 0 1px 1px #0008;
+}
+.reel-stage > .lower::after, .flap .half::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+}
+.reel-stage > .lower::after {
+  background: linear-gradient(#000d, transparent 85%);
+  opacity: var(--flap-shadow, 0);
+}
+.flap {
+  --edge: clamp(1px, 2cqw, 3px);
+  position: absolute; z-index: 1; inset: 0 0 auto;
+  height: var(--half-height);
+  transform-origin: 50% calc(100% + var(--hinge-gap) / 2);
+  transform-style: preserve-3d;
+}
+.flap .half { height: 100% }
+.flap-front { transform: translateZ(calc(var(--edge) / 2)) }
+.flap-reverse { transform: rotateX(180deg) translateZ(calc(var(--edge) / 2)) }
+.flap .half::after { background: #000; opacity: var(--turn-shade, 0) }
+.flap::after {
+  content: ''; position: absolute; inset: 0 1px auto; height: var(--edge);
+  border-radius: 1px; background: linear-gradient(#c7c9c3, #4d504c);
+  transform: translateY(-50%) rotateX(90deg);
+}
 dialog { width: min(940px, 96vw); max-height: 92dvh; padding: clamp(12px, 3vw, 24px); color: inherit; background: #242621; border: 1px solid #65685a; border-radius: 12px; overscroll-behavior: contain }
 dialog::backdrop { background: #000a }
 .design-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); gap: 12px }

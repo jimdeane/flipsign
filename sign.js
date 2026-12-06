@@ -61,34 +61,50 @@ function paintCard(surface, content) {
 
 function paintReel(reel, current, next, phase = 0) {
   const moving = phase > 0 && !reduceMotion.matches;
-  const falling = phase < .54;
   paintCard(reel.upper, moving ? next : current);
   paintCard(reel.lower, current);
-  reel.leaf.half.hidden = !moving;
-  if (!moving) return;
-  const angle = falling
-    ? -90 * (phase / .54) ** 1.5
-    : 90 * ((1 - phase) / .46) ** 1.8;
-  const leaf = reel.leaf.half;
-  leaf.className = falling ? 'half upper leaf' : 'half lower leaf';
-  leaf.style.transform = 'rotateX(' + angle + 'deg)';
-  leaf.style.setProperty('--leaf-light', 1 - .55 * Math.abs(angle) / 90);
-  paintCard(reel.leaf, falling ? current : next);
+  reel.flap.hidden = !moving;
+  if (!moving) {
+    reel.stage.style.removeProperty('--flap-shadow');
+    return;
+  }
+
+  // A single slab turns about the axle. After halfway its reverse face
+  // carries the lower half of the incoming character.
+  const progress = phase < .54
+    ? .5 * (phase / .54) ** 1.5
+    : 1 - .5 * ((1 - phase) / .46) ** 1.8;
+  const angle = Math.PI * progress;
+  const projection = Math.sin(angle);
+
+  reel.flap.style.transform = 'rotateX(' + -180 * progress + 'deg)';
+  reel.flap.style.setProperty('--turn-shade', (.45 * projection).toFixed(3));
+  reel.stage.style.setProperty('--flap-shadow', (.68 * projection).toFixed(3));
+  paintCard(reel.front, current);
+  paintCard(reel.reverse, next);
 }
 
 function makeReel(value, appearance) {
   const element = document.createElement('div');
   element.className = 'reel';
   element.setAttribute('aria-hidden', 'true');
+  const stage = document.createElement('div');
+  stage.className = 'reel-stage';
+  element.append(stage);
+
+  const upper = createSurface('half upper', stage);
+  const lower = createSurface('half lower', stage);
+  const flap = document.createElement('div');
+  flap.className = 'flap';
+  flap.hidden = true;
+  stage.append(flap);
+
   const reel = {
-    upper: createSurface('half upper', element),
-    lower: createSurface('half lower', element),
-    leaf: createSurface('half upper leaf', element),
+    stage, upper, lower, flap,
+    front: createSurface('half upper flap-front', flap),
+    reverse: createSurface('half lower flap-reverse', flap),
     current: card(value, appearance)
   };
-  const hinge = document.createElement('div');
-  hinge.className = 'hinge';
-  element.append(hinge);
   paintReel(reel, reel.current);
   board.append(element);
   return reel;
