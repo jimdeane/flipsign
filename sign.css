@@ -1,0 +1,48 @@
+* { box-sizing: border-box }
+:root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #151716; color: #f2eee3 }
+body { margin: 0; padding: clamp(12px, 3vw, 34px) }
+main { max-width: 2400px; margin: auto }
+header, footer, #quick { display: flex; align-items: center; gap: 12px }
+header { justify-content: space-between; margin-bottom: 16px }
+footer { justify-content: flex-end; margin-top: 14px }
+h1, h2 { margin: 0; font-size: 1.45rem }
+button, input, select, textarea { font: inherit; min-height: 44px; border-radius: 7px }
+button { border: 1px solid #686960; background: #31332b; color: #faf5e9; padding: 8px 16px; cursor: pointer }
+button:disabled { opacity: .55; cursor: default }
+.primary, #design, #quick button { background: #f1c777; color: #20190e; border-color: transparent; font-weight: 700 }
+input, select, textarea { width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid #62655b; background: #1d201c }
+input[type=color] { padding: 4px }
+textarea { resize: vertical; font-family: monospace }
+label { display: grid; gap: 5px; font-size: .875rem }
+#quick { margin-top: 15px; align-items: end; flex-wrap: wrap }
+#quick label { width: min(100%, 20rem) }
+.board-shell { max-width: 100%; }
+.board {
+  width: min(100%, var(--board-width, 623px));
+  aspect-ratio: var(--board-ratio, 623 / 219);
+  display: grid; grid-template-columns: repeat(var(--columns, 10), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
+  gap: clamp(2px, .7vw, 8px); padding: clamp(4px, 1.2vw, 14px);
+  background: #090a0a; border-radius: 10px; border: 1px solid #43453d; box-shadow: inset 0 2px 15px #000, 0 7px 22px #0005;
+}
+.reel { container-type: size; position: relative; perspective: 150px; perspective-origin: 50% 35%; min-width: 0; min-height: 0 }
+.half { position: absolute; inset-inline: 0; height: 50%; overflow: hidden; backface-visibility: hidden; background: var(--card-background, #000) }
+.upper { top: 0; border-radius: 4px 4px 0 0; transform-origin: center bottom; box-shadow: inset 0 1px #ffffff3d }
+.lower { bottom: 0; border-radius: 0 0 4px 4px; transform-origin: center top; box-shadow: inset 0 -2px #ffffff19 }
+.face { position: absolute; width: 100%; height: 200%; display: grid; place-items: center; overflow: hidden }
+.upper .face { top: 0 }
+.lower .face { bottom: 0 }
+.glyph { font: 700 min(112cqw, 88cqh)/1 var(--card-font, monospace); color: var(--card-foreground, #f4edda); white-space: pre }
+.leaf { z-index: 1; filter: brightness(var(--leaf-light, 1)); outline: 1px solid #ffffff26 }
+.hinge { position: absolute; top: 50%; width: 100%; height: 1px; background: #85877e70; z-index: 2; pointer-events: none }
+dialog { width: min(940px, 96vw); max-height: 92dvh; padding: clamp(12px, 3vw, 24px); color: inherit; background: #242621; border: 1px solid #65685a; border-radius: 12px; overscroll-behavior: contain }
+dialog::backdrop { background: #000a }
+.design-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); gap: 12px }
+fieldset { min-width: 0; border: 1px solid #54574d; border-radius: 8px }
+legend { padding-inline: 5px; font-weight: 700 }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.appearance label:first-child { grid-column: 1 / -1 }
+fieldset p, #status { font-size: .875rem; color: #cac7b9 }
+details, #sound-file, #sound-preview { margin-top: 8px }
+summary { cursor: pointer }
+details .fields, fieldset > .fields + label { margin-top: 8px }

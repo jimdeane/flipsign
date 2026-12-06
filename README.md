@@ -1,10 +1,18 @@
 # FlipSign
 
-A ten-reel split-flap display for a Raspberry Pi or a browser. Each reel starts at a random character and rotates forwards through 0–9, A–Z and space. Short messages are padded on the right with spaces. Independent start delays and slightly different speeds give the board a staggered mechanical rhythm.
+A configurable split-flap display for a Raspberry Pi or a browser. The board starts with one row of ten reels. Reels rotate forwards through 0–9, A–Z and space, with extra characters added when the Design message needs them. Independent start delays and slightly different speeds give the board a staggered mechanical rhythm.
+
+## Design
+
+Open **Design** to set the board width and height, rows and columns, and the minimum and maximum for each axis. The allowable grid is the intersection of those limits and the cell sizes that fit the designed board. On smaller screens the whole board scales down proportionally.
+
+Enter one line of text per row. Extra cells display spaces. Apply a font and colours to the cards and choose Original, Soft, Heavy, Silent, or a short uploaded recording. The soft and heavy variants are derived from the bundled recording. An uploaded clack is available until the tab reloads.
+
+Cards currently contain text and appearance data. Future image and video cards can add content renderers to the shared full-card surface used by both halves of a reel. Moving media will also need a shared frame or playback clock for the two halves.
 
 ## Run
 
-Serve this directory with `python3 -m http.server 8000` and open http://localhost:8000 in a browser. On an iPad on the same network, open port 8000 on the Pi's IP address. Enter a message of up to ten characters and tap **Update board**. The sound starts after that interaction. The WAV picker also lets you audition a replacement single-clack recording.
+Serve this directory with `python3 -m http.server 8000` and open http://localhost:8000 in a browser. On an iPad on the same network, open port 8000 on the Pi's IP address. Enter a message of up to ten characters and tap **Update board**. The sound starts after that interaction. The Design dialog also lets you preview a replacement single-clack recording.
 
 ## Audio
 
