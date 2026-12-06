@@ -2,21 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FlipSign</title>
-<link rel="stylesheet" href="sign.css">
-<script type="module" src="sign.js?v=1a4b767"></script>
+<link rel="stylesheet" href="sign.css?v=viewport-1">
+<script type="module" src="sign.js?v=viewport-1"></script>
 </head>
 <body>
 <main>
-  <header><h1>FlipSign</h1><button id="design">Design</button></header>
-  <div class="board-shell">
+  <header class="sign-header"><h1>FlipSign</h1><button id="design" type="button">Design</button></header>
+  <div class="board-shell" role="region" aria-label="Sign display" tabindex="0">
     <div id="board" class="board" role="img" aria-label="Split-flap display"></div>
   </div>
-  <div id="quick-controls">
-    <form id="quick"><label>Message <input id="quick-message" maxlength="10" placeholder="PLATFORM 2"></label><button>Update board</button></form>
-  </div>
-  <p id="status" role="status"></p>
+  <p id="status" class="visually-hidden" role="status"></p>
 </main>
 <dialog id="designer" aria-labelledby="designer-title">
   <form id="design-form">
@@ -31,6 +28,7 @@
           <label>Rows<select name="rows" required></select></label>
         </div>
         <p id="limits"></p>
+        <p>These dimensions set the grid limits. The display fills its browser window.</p>
         <details>
           <summary>Set row and column limits</summary>
           <div class="fields">

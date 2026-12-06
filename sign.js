@@ -108,8 +108,6 @@ function randomCharacter(exclude) {
 function layout(next, randomStart = false) {
   const old = reels;
   const lines = messageRows(next.message);
-  board.style.setProperty('--board-width', next.width + 'px');
-  board.style.setProperty('--board-ratio', next.width + ' / ' + next.height);
   board.style.setProperty('--columns', next.columns);
   board.style.setProperty('--rows', next.rows);
   board.replaceChildren();
@@ -121,9 +119,6 @@ function layout(next, randomStart = false) {
         : old[y]?.[x]?.current.value ?? randomCharacter();
       return makeReel(value, appearance);
     }));
-  $('quick-controls').hidden = next.rows !== 1;
-  $('quick-message').maxLength = next.columns;
-  if (next.rows === 1) $('quick-message').value = next.message;
   describeBoard();
 }
 
@@ -232,7 +227,7 @@ async function play() {
     return;
   }
   running = true;
-  $('design').disabled = $('quick').querySelector('button').disabled = true;
+  $('design').disabled = true;
   status.textContent = 'Turning ' + plans.length + ' reels…';
   const sound = await enableSound(design.sound);
   const clock = performance.now() + 50;
@@ -274,7 +269,7 @@ async function play() {
     status.textContent = total + (total === 1 ? ' flip completed.' : ' flips completed.')
       + (!sound && design.sound !== 'mute' ? ' Audio unavailable.' : '');
     running = false;
-    $('design').disabled = $('quick').querySelector('button').disabled = false;
+    $('design').disabled = false;
   }
   requestAnimationFrame(draw);
 }
@@ -421,13 +416,6 @@ form.addEventListener('submit', event => {
   design = draft();
   dialog.close();
   layout(design, true);
-  play();
-});
-
-$('quick').addEventListener('submit', event => {
-  event.preventDefault();
-  if (running) return;
-  design.message = characters($('quick-message').value.toUpperCase()).slice(0, design.columns).join('');
   play();
 });
 
